@@ -1,0 +1,82 @@
+✅ Improvements for production:
+    Separate exchanges per domain
+    Meaningful routing keys (entity.action)
+    Dedicated queues per service
+
+>> This code is fully production-ready:
+    ✅ Separate topic exchanges per domain (user.domain.events, order.domain.events)
+    ✅ Routing key conventions (<entity>.<action>)
+    ✅ Dedicated durable queues per service
+
+
+
+
+>> Summary Flow (Production Ready)
+Auth Service → user.domain.events → User Service, Reward Service, Notification Service
+User Service → user.domain.events → Order Service, Reward Service, Notification Service
+Order Service → order.domain.events → User Service, Notification Service
+Notification Service → user.domain.events + order.domain.events → send notifications
+Reward Service → user.domain.events → manage user reward points
+
+
+
+Project Structure
+microservices-rabbitmq/
+├─ auth-service/
+│   ├─ index.js
+│   └─ package.json
+├─ user-service/
+│   ├─ index.js
+│   ├─ publisher.js
+│   └─ package.json
+├─ order-service/
+│   ├─ index.js
+│   ├─ publisher.js
+│   └─ package.json
+├─ reward-service/
+│   ├─ index.js
+│   └─ package.json
+├─ notification-service/
+│   ├─ index.js
+│   └─ package.json
+├─ docker-compose.yml
+├─ README.md
+
+
+# Event-Driven Microservices with RabbitMQ
+
+## Services
+- Auth Service (user lifecycle events)
+- User Service (delivery/email events)
+- Order Service (order events)
+- Reward Service (consume user events for points)
+- Notification Service (consume all relevant events)
+
+## Exchanges
+- `user.events` (topic)
+- `order.events` (topic)
+
+
+-----------------------------
+------
+docker-compose.yml
+
+version: "3.9"
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+
+
+
+-----------------------------
+------
+

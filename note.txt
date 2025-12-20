@@ -1,0 +1,321 @@
+
+
+npm install amqplib
+
+
+
+``````````````
+🚀 Run Everything 🧪 
+    # Build all services
+    docker-compose up --build
+
+    # Start Order workers (Outbox + DLQ monitor + reprocessor)
+    docker exec -it order-service npm run worker
+    docker exec -it order-service pm2 list
+
+🌐 RabbitMQ Management UI
+    👉 Open:
+    http://localhost:15672
+    user: admin
+    pass: admin
+
+Check queues: order.main, order.retry, order.dlq
+
+``````````````````````````````
+
+``````````````
+
+✅ Super-light MongoDB + RabbitMQ (only two containers)
+>> docker-compose.dev.yml
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:7.0.5-jammy
+    container_name: mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672" # Web UI
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+
+volumes:
+  mongo_data:
+
+
+🚀 If you want to plug Node.js services later:
+   MONGO_URL: mongodb://mongo:27017/testdb
+   RABBIT_URL: amqp://admin:admin@rabbitmq:5672
+
+Run dev stack:
+   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+   docker compose -f docker-compose.dev.yml up
+
+# run in detached mode
+   docker compose up -d
+# Stop
+   docker compose down
+
+# start single service  
+   docker compose up mongo
+   docker compose restart rabbitmq
+
+# Build just one service
+   docker compose build <service-name>
+   docker compose build order-service
+
+# Build + start that single service
+   docker compose up order-service
+   docker compose up -d order-service [ detached ]
+
+# Rebuild with no cache
+  docker compose build --no-cache order-service
+
+# Build a specific service using a specific compose file
+   docker compose -f docker-compose.dev.yml build stock-service
+
+
+``````````````````````````````
+
+
+``````````````
+📌 Important Notes
+
+✔ Gateway now proxies calls:
+
+POST http://localhost:3000/orders/create
+→ forwards to order-service
+
+
+👉 Fully plug-and-play:
+   docker-compose up --build
+   API Gateway: http://localhost:3000
+   Post orders → Outbox → RabbitMQ → Stock service → Stock updated
+   DLQ monitoring and scheduled retry included
+
+``````````````````````````````
+
+``````````````
+👉 Graceful Shutdown
+
+   process.on("SIGINT", async () => {
+      console.log("SIGINT received. Closing services...");
+      // Close MongoDB
+      await mongoose.disconnect();
+      // Close RabbitMQ
+      if (channel) await channel.close();
+      process.exit(0);
+   });
+
+   process.on("SIGTERM", async () => {
+      console.log("SIGTERM received. Closing services...");
+      await mongoose.disconnect();
+      if (channel) await channel.close();
+      process.exit(0);
+   });
+This ensures all pending DB writes and RabbitMQ acks are flushed before shutting down.
+
+
+👉 Example Cron Job using Node.js:
+   setInterval(async () => {
+      const dlqJobs = await fetchDLQJobs();
+      for (const job of dlqJobs) {
+         if (isTransient(job)) await retryJob(job);
+      }
+   }, 300000); // every 5 minutes
+
+
+👉 Event replay
+   app.post("/replay-events", async (req, res) => {
+      const events = await OutboxEvent.find({ status: "processed" });
+      for (const evt of events) {
+         await orderProducer.publish(evt);
+      }
+      res.send({ message: `${events.length} events replayed.` });
+   });
+``````````````````````````````
+
+
+
+🏗 Folder Structure — Order Service
+order-service/
+├─ package.json
+├─ .env
+└─ src/
+   ├─ index.js                 # Express API
+   ├─ rabbit/
+   │  ├─ rabbit.js             # Rabbit connection with reconnect logic
+   │  └─ setup.js              # Queues and exchanges setup
+   ├─ producers/
+   │  └─ order.producer.js     # Sends events to Rabbit
+   ├─ consumers/
+   │  └─ order.consumer.js     # Optional: listens own events if needed
+   ├─ workers/
+   │  └─ outbox.worker.js           # Reads outbox and publishes
+   │  └─ dlqMonitor.worker.js       # dlqMonitor
+   │  └─ dlqReprocessor.worker.js   # dlqReprocessor
+   ├─ models/
+   │  ├─ Order.js              # MongoDB Order model
+   │  └─ OutboxEvent.js        # MongoDB Outbox model
+   └─ utils/
+      └─ logger.js             # Logger helper
+
+
+🏗 Stock Service Folder Structure
+stock-service/
+├─ package.json
+├─ .env
+└─ src/
+   ├─ index.js                 # Express API
+   ├─ rabbit/
+   │  ├─ rabbit.js             # Rabbit connection + reconnect
+   │  └─ setup.js              # Queue + exchange setup
+   ├─ consumers/
+   │  └─ stock.consumer.js     # Consume order events
+   ├─ models/
+   │  └─ Stock.js              # Optional Mongo model for stock
+   └─ utils/logger.js          # Logger
+
+📂 Folder Structure
+ecommerce-system/
+├─ docker-compose.yml
+├─ api-gateway/
+│  ├─ package.json
+│  ├─ .env
+│  └─ src/
+│     ├─ index.js
+├─ order-service/
+│  ├─ package.json
+│  ├─ .env
+│  └─ src/
+│     ├─ index.js
+│     ├─ rabbit/
+│     │  ├─ rabbit.js
+│     │  └─ setup.js
+│     ├─ producers/
+│     │  └─ order.producer.js
+│     ├─ workers/
+│     │  ├─ outbox.worker.js
+│     │  ├─ dlqMonitor.worker.js
+│     │  └─ dlqReprocessor.worker.js
+│     ├─ models/
+│     │  ├─ Order.js
+│     │  └─ OutboxEvent.js
+│     └─ utils/
+│        └─ logger.js
+└─ stock-service/
+   ├─ package.json
+   ├─ .env
+   └─ src/
+      ├─ index.js
+      ├─ rabbit/
+      │  ├─ rabbit.js
+      │  └─ setup.js
+      ├─ consumers/
+      │  └─ stock.consumer.js
+      ├─ models/
+      │  └─ Stock.js
+      └─ utils/
+         └─ logger.js
+
+
+🛒 E-commerce Microservices System
+📂 Folder Structure
+ecommerce-system/
+├─ docker-compose.yml
+├─ api-gateway/
+│  ├─ package.json
+│  ├─ .env
+│  └─ src/
+│     └─ index.js
+├─ order-service/
+│  ├─ package.json
+│  ├─ .env
+│  └─ src/
+│     ├─ index.js                  # Express API entry
+│     ├─ rabbit/
+│     │  ├─ rabbit.js              # RabbitMQ connection & reconnect
+│     │  └─ setup.js               # Queue & exchange setup
+│     ├─ producers/
+│     │  └─ order.producer.js      # Publish order events
+│     ├─ workers/
+│     │  ├─ outbox.worker.js       # Outbox event sender
+│     │  ├─ dlqMonitor.worker.js   # DLQ monitoring & Slack/email alert
+│     │  └─ dlqReprocessor.worker.js # Scheduled DLQ retry
+│     ├─ models/
+│     │  ├─ Order.js               # MongoDB Order schema
+│     │  └─ OutboxEvent.js         # MongoDB Outbox Event schema
+│     └─ utils/
+│        └─ logger.js              # Logging utility
+│  └─ pm2.json                      # PM2 config for API + workers
+└─ stock-service/
+   ├─ package.json
+   ├─ .env
+   └─ src/
+      ├─ index.js                   # Express API entry
+      ├─ rabbit/
+      │  ├─ rabbit.js
+      │  └─ setup.js
+      ├─ consumers/
+      │  └─ stock.consumer.js       # Stock consumer for order events
+      ├─ models/
+      │  └─ Stock.js
+      └─ utils/
+         └─ logger.js
+   └─ pm2.json                      # PM2 config
+
+
+
+--------------------------
+--------------------------
+--------------------------
+--------------------------
+>> Right now Order Service and Stock Service are registering the exact same queues/exchange:
+
+order.exchange
+order.main
+order.retry
+order.dlq
+
+
+✅ 1. If you WANT a Shared Event Bus
+Exchange: order.exchange  (topic)
+
+// Order-service queues
+order.main
+order.retry
+order.dlq
+
+// Stock-service queues
+stock.main
+stock.retry
+stock.dlq
+
+
+✅ 2. Correct Stock config (separate queues)
+
+>> Use new queue names:
+const exchange = "order.exchange";
+
+const mainQueue = "stock.main";
+const retryQueue = "stock.retry";
+const dlq = "stock.dlq";
+
+>> Bindings:
+await ch.bindQueue("stock.main", exchange, "order.created");
+await ch.bindQueue("stock.main", exchange, "order.cancelled");
+
+
+>> Retries:
+deadLetterRoutingKey: "stock.retry" // when fail

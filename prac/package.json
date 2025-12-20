@@ -1,0 +1,7 @@
+{
+  "name": "prac",
+  "dependencies": {
+    "mongodb": "^6.9.0",
+    "amqplib": "^0.10.4"
+  }
+}

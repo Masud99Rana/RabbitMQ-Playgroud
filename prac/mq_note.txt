@@ -1,0 +1,38 @@
+mq_basic
+============
+
+
+Exchanges
+============
+1️⃣ 🔥 Fanout → broadcast to all queues
+2️⃣ 🎯 Direct → route by exact routing key
+3️⃣ Topic → wildcard routing
+🌀 headers
+
+🏁 Real-world examples ( 1 consumers receive )
+    Default exchange usage
+    ✔ Task queue — one worker processes job
+    ✔ Order processing
+    ✔ Email sending
+
+🆚 Fanout usage ( many consumers receive )
+    🔥 Broadcast logs
+    🔥 Notifications
+    🔥 Real-time events
+    🔥 Chat / pub-sub
+
+
+
+🎉🎉 What next level? 🎉🎉
+    Headers exchange?
+    Dead-letter queues?
+    Retry pattern?
+    Publish confirms?
+    Message persistence & durable queues?
+    Microservices with MongoDB integration?
+    Event sourcing?
+    
+    durable queues/messages (persist after restart)
+    microservice event publishing from MongoDB
+    stock/order examples with fanout events
+

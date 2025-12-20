@@ -1,0 +1,77 @@
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - ecommerce
+
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    container_name: rabbitmq
+    restart: always
+    ports:
+      - "5672:5672" # RabbitMQ
+      - "15672:15672" # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+    networks:
+      - ecommerce
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "3000:3000"
+    depends_on:
+      - order-service
+      - stock-service
+
+  order-service:
+    build: ./order-service
+    container_name: order-service
+    ports:
+      - "4001:4001"
+    env_file:
+      - ./order-service/.env
+    restart: always
+    command: ["npm", "start"]
+    depends_on:
+      - rabbitmq
+      - mongo
+    environment:
+      RABBIT_URL: amqp://admin:admin@rabbitmq:5672
+
+    networks:
+      - ecommerce
+
+  stock-service:
+    build: ./stock-service
+    container_name: stock-service
+    env_file:
+      - ./stock-service/.env
+    restart: always
+    command: ["npm", "start"]
+    depends_on:
+      - rabbitmq
+      - mongo
+    environment:
+      RABBIT_URL: amqp://admin:admin@rabbitmq:5672
+    ports:
+      - "4002:4002"
+    networks:
+      - ecommerce
+
+networks:
+  ecommerce:
+    driver: bridge
+
+volumes:
+  mongo_data:
