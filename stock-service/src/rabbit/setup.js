@@ -1,56 +1,80 @@
+// stock/setup.js
 import { connectRabbit } from "../rabbit/rabbit.js";
 import { log } from "../utils/logger.js";
 
-export async function setupStockQueues() {
+// naming suggestions:
+// setupStockQueues  
+// setupStockEventQueues
+// initializeStockQueues
+// configureStockQueues
+// initStockEventQueues
+
+export async function setupStockEventQueues() {
   const ch = await connectRabbit();
 
-  // await ch.assertExchange("stock.exchange", "topic", { durable: true });
-  // await ch.assertQueue("stock.main", { durable: true });
-  // await ch.bindQueue("stock.main", "stock.exchange", "update");
+   // Exchanges
+  const stockExchange  = process.env.STOCK_EXCHANGE || "stock.exchange";
+  const orderExchange = process.env.ORDER_EXCHANGE || "order.exchange";
 
-  // log("Stock Queues Ready");
-
-  const queue = process.env.ORDER_QUEUE;
-  await ch.assertQueue(queue, { durable: true });
-  log(`✔ Stock queue initialized: ${queue}`);
-
-}
+  // Queues
+  const mainQueue = process.env.STOCK_MAIN_QUEUE || "stock.main";
+  const retryQueue = process.env.STOCK_RETRY_QUEUE || "stock.retry";
+  const dlq = process.env.STOCK_DLQ || "stock.dlq";
 
 
-export async function setupQueues() {
-  const ch = await connectRabbit();
-
-  const exchange = process.env.ORDER_EXCHANGE || "order.exchange";
-  const mainQueue = process.env.ORDER_QUEUE || "order.main";
-  const retryQueue = process.env.ORDER_RETRY_QUEUE || "order.retry";
-  const dlq = process.env.ORDER_DLQ || "order.dlq";
-
-
-  // Topic exchange for orders
-  await ch.assertExchange(exchange, "topic", { durable: true });
-
-  // Main queue
+  // Stock topic exchange for event routing
+  await ch.assertExchange(stockExchange, "topic", { durable: true });
+  
+  // => Queues with retry/DLQ
+  // main processing queue (send failed jobs to retry exchange)
   await ch.assertQueue(mainQueue, {
     durable: true,
-    deadLetterExchange: exchange,
-    deadLetterRoutingKey: "retry"
+    deadLetterExchange: stockExchange,
+    deadLetterRoutingKey: "retry",
   });
 
-  // Retry queue
+  // retry queue - 30 sec backoff (30 sec delay, then sends back to main)
   await ch.assertQueue(retryQueue, {
     durable: true,
-    deadLetterExchange: exchange,
-    deadLetterRoutingKey: "main",
-    messageTtl: 30000
-  });
+    deadLetterExchange: stockExchange,
+      deadLetterRoutingKey: "main",
+      messageTtl: 30000, // 30s delay
+    });
+  
+    // Dead letter queue (permanently failed)
+    await ch.assertQueue(dlq, { durable: true });
+  
+    // Bind queues to exchange ( Bind queues for internal retry handling )
+    await ch.bindQueue(mainQueue, stockExchange, "main");
+    await ch.bindQueue(retryQueue, stockExchange, "retry");
+    await ch.bindQueue(dlq, stockExchange, "dlq");
 
-  // Dead-letter queue
-  await ch.assertQueue(dlq, { durable: true });
+    // Bind event routing (for all stock.* events to main queue)
+      // 🎯 When should you bind it?
+      // Stock publishes events like:
+      // stock.low → low inventory alert
+      // stock.updated → stock adjusted for some reason
+    await ch.bindQueue(mainQueue, stockExchange, "stock.*");
 
-  // Bind queues
-  await ch.bindQueue(mainQueue, exchange, "main");
-  await ch.bindQueue(retryQueue, exchange, "retry");
-  await ch.bindQueue(dlq, exchange, "dlq");
+    // -> Bind to Order events that Stock cares about
+    // await ch.bindQueue(mainQueue, orderExchange, "order.created.*");
+    // -> wants all Order events
+    // await ch.bindQueue(mainQueue, orderExchange, "order.#");
+    // -> wildcard flexibility:
+    // await ch.bindQueue(mainQueue, orderExchange, "order.*.v1");
 
-  log("RabbitMQ queues ready in Stock Service");
+    // 📌 Bind ONLY the required order events
+    await ch.bindQueue(mainQueue, orderExchange, "order.created.v1");
+    await ch.bindQueue(mainQueue, orderExchange, "order.cancelled.v1");
+
+    // 📌 Then bind queue:
+    // order.created.*  → only v1 and v2 ( all created events, any version )
+    // order.*.v1       → only version 1 events ( all order events, v1 only )
+    // order.#          → EVERYTHING ( all order events, any version )
+  
+    log("🐇 [setupStockEventQueues] ✔ Stock queues ready and bound to order.* events");
 }
+
+
+
+

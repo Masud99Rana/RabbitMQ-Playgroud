@@ -1,0 +1,10 @@
+✅ Features of This Full Frontend
+
+Login/Register
+Private/Group chat rooms
+Message list with avatars & timestamps
+Message history pagination
+Real-time typing indicators
+Dynamic user list with online/offline status
+Real-time Socket.IO messaging
+Vanilla JS + Tailwind → no frameworks

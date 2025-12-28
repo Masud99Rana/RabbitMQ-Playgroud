@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Microservices Chat App</title>
+  <script src="https://cdn.socket.io/4.7.1/socket.io.min.js"></script>
+  <script src="app.js" defer></script>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@3.3.3/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 p-6">
+  <div class="max-w-4xl mx-auto">
+    <h1 class="text-3xl font-bold mb-4">Microservices Chat App</h1>
+
+    <!-- Auth Form -->
+    <div id="auth-form" class="mb-6">
+      <input id="email" type="email" placeholder="Email" class="border p-2 w-full mb-2" />
+      <input id="password" type="password" placeholder="Password" class="border p-2 w-full mb-2" />
+      <button id="register-btn" class="bg-blue-500 text-white p-2 w-full mb-2">Register</button>
+      <button id="login-btn" class="bg-green-500 text-white p-2 w-full">Login</button>
+    </div>
+
+    <!-- Chat UI -->
+    <div id="chat-ui" class="hidden grid grid-cols-4 gap-4">
+      <!-- Chat Rooms -->
+      <div class="col-span-1 border p-2 h-[500px] overflow-y-scroll">
+        <h2 class="text-xl font-semibold mb-2">Chat Rooms</h2>
+        <ul id="chat-rooms" class="space-y-1"></ul>
+        <input id="new-room" type="text" placeholder="New room name" class="border p-2 w-full mt-2" />
+        <select id="chat-type" class="border p-2 w-full mt-2">
+          <option value="private">Private</option>
+          <option value="group">Group</option>
+        </select>
+        <button id="create-room-btn" class="bg-purple-500 text-white p-2 w-full mt-2">Create Room</button>
+      </div>
+
+      <!-- Messages -->
+      <div class="col-span-2 border p-2 flex flex-col h-[500px]">
+        <h2 class="text-xl font-semibold mb-2">Messages</h2>
+        <ul id="messages" class="flex-1 overflow-y-scroll mb-2"></ul>
+        <div id="typing-indicator" class="text-gray-500 text-sm mb-2"></div>
+        <input id="message-input" type="text" placeholder="Type a message" class="border p-2 w-full mb-2" />
+        <button id="send-btn" class="bg-blue-500 text-white p-2 w-full">Send</button>
+      </div>
+
+      <!-- Users -->
+      <div class="col-span-1 border p-2 h-[500px] overflow-y-scroll">
+        <h2 class="text-xl font-semibold mb-2">Users in Room</h2>
+        <ul id="users-list" class="space-y-1"></ul>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

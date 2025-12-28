@@ -3,6 +3,116 @@
 npm install amqplib
 
 
+📨
+🧩
+✔
+
+✅
+❌
+🏁
+
+📌
+🐇
+👍
+👉 
+😎
+🚀
+🎯
+🧵
+🟢
+🧪
+🔧 
+🧪 
+📦 
+🧠 
+
+`````````````````````````````````
+````````````````````````````````
+
+A full microservices event-driven architecture using proper binding style so every service — Order, Stock, Shipping, Billing, Notification — follows the same pattern. This will be scalable, decoupled, and retry/DLQ safe.
+
+📌 Principles for All Services
+   ✔ Each service has its own queues (main, retry, DLQ)
+   ✔ Retry/DLQ handled by consumer service itself
+   ✔ Consumers bind to exchanges for events they care about
+   ✔ Idempotency handled per service
+   ✔ Publish events to own exchange for downstream services
+   ✔ Routing keys include event names and versions (order.created.v1, stock.low.v1)
+
+
+
+0. API Gateway
+1. Order Service
+2. Stock Service
+3. Shipping Service
+4. Billing Service
+5. Notification Service
+
+
+TODO: Rewrite Order, Stock, Shipping, Billing, and Notification services in the same “proper binding” style, so all services follow the exact same pattern.
+
+`````````````````````````````````
+````````````````````````````````
+
+`````````````````````````````````
+````````````````````````````````
+const amqp = require("amqplib");
+
+const conn = await amqp.connect("amqp://localhost");
+const ch = await conn.createChannel();
+await ch.deleteQueue("hello");
+await ch.deleteExchange("logs");
+`````````````````````````````````
+✔ List all queues
+GET /api/queues
+
+✔ List all exchanges
+GET /api/exchanges
+
+=>> Express.js Example (axios)
+import express from "express";
+import axios from "axios";
+
+const app = express();
+app.use(express.json());
+
+const RABBIT_URL = "http://localhost:15672";
+const USERNAME = "guest";
+const PASSWORD = "guest";
+const VHOST = "%2F"; // default vhost "/" must be encoded
+
+// LIST ALL QUEUES
+app.get("/queues", async (req, res) => {
+  try {
+    const { data } = await axios.get(`${RABBIT_URL}/api/queues/${VHOST}`, {
+      auth: { username: USERNAME, password: PASSWORD },
+    });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// LIST ALL EXCHANGES
+app.get("/exchanges", async (req, res) => {
+  try {
+    const { data } = await axios.get(
+      `${RABBIT_URL}/api/exchanges/${VHOST}`,
+      {
+        auth: { username: USERNAME, password: PASSWORD },
+      }
+    );
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.listen(3000, () => console.log("Server running"));
+````````````````````````````````
+````````````````````````````````
+
+
 
 ``````````````
 🚀 Run Everything 🧪 

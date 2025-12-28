@@ -4,9 +4,10 @@ import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 import { Order } from "./models/Order.js";
 import { log } from "./utils/logger.js";
-import { publishOrderEvent } from "./producers/order.producer.js";
-import { setupOrderQueues } from "./rabbit/setup.js";
+import { publishOrderEvent, publishOrderEventTest } from "./producers/order.producer.js";
+import { setupOrderEventQueues } from "./rabbit/setup.js";
 import { OutboxEvent } from "./models/OutboxEvent.js";
+import { consumeOrderEvents } from './consumers/order.consumer.js';
 
 
 const app = express();
@@ -16,13 +17,16 @@ const PORT = process.env.PORT || 4001;
 
 async function start() {
   await mongoose.connect(process.env.MONGO_URL);
-  await setupOrderQueues();
+
+  await setupOrderEventQueues();
+  await consumeOrderEvents();
 
   // just for naming ideas
   // await startOrderConsumer();
   // await setupQueues();
   // await consumeOrders();
 
+  publishOrderEventTest().catch(console.error);
 
 
   // Publish order endpoint
@@ -41,7 +45,13 @@ async function start() {
         payload: { orderId, items, amount }
       });
 
-    await publishOrderEvent({ orderId, amount, items, fail: false });
+      await publishOrderEvent("order.created.v1",{ orderId, amount, items, fail: false });
+
+      // await publishOrderEvent("order.created.v1", {
+      //   orderId: "123",
+      //   items: [{ productId: "P1", qty: 2 }],
+      //   total: 500,
+      // });
 
 
       res.json({ status: "Order saved and event queued", order, eventId: event.eventId });
@@ -50,6 +60,7 @@ async function start() {
       res.status(500).json({ error: err.message });
     }
   });
+  
 
   // Express endpoint to publish orders
   app.post("/order_old", async (req, res) => {

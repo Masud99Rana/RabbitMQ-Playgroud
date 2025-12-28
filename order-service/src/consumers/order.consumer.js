@@ -1,52 +1,46 @@
-// order.consumer.js
 import { connectRabbit } from "../rabbit/rabbit.js";
 import { log } from "../utils/logger.js";
 
-export async function startOrderConsumer() {
+const processedMessageIds = new Set();
+
+export async function consumeOrderEvents() {
   const ch = await connectRabbit();
-  await ch.prefetch(1);
+  const queue = process.env.ORDER_MAIN_QUEUE || "order.main";
 
-  // const queue = process.env.ORDER_QUEUE;
+  // Limit in-flight messages
+  await ch.prefetch(10);
 
-  log("Order Consumer Started...");
-
-  ch.consume("order.main", async (msg) => {
+  await ch.consume(queue, async (msg) => {
     if (!msg) return;
 
-    const content = JSON.parse(msg.content.toString());
-    log("Processing Order:", content);
+    const routingKey = msg.fields.routingKey;
+    const event = JSON.parse(msg.content.toString());
+    const messageId = msg.properties.messageId;
+
+    if (processedMessageIds.has(messageId)) {
+      log("⚠ Duplicate Stock Event skipped:", messageId);
+      return ch.ack(msg);
+    }
 
     try {
-      // simulate processing
-      if (content.fail) throw new Error("Force failure test!");
-
-      log("Order completed:", order.orderId);
-      ch.ack(msg);
-    } catch (err) {
-      const attempts = (msg.properties.headers["x-attempts"] || 0) + 1;
-
-      if (attempts >= 3) {
-        log("Order failed permanently → DLQ");
-        ch.publish(
-          "order.exchange",
-          "dlq",
-          msg.content,
-          { persistent: true }
-        );
-        return ch.ack(msg);
+      if (routingKey === "stock.low") {
+        log("⚡ Low stock alert received:", event);
+        // e.g., notify customer or trigger restock
       }
 
-      log(`Retry ORDER ${order.orderId} attempt ${attempts}`);
-      ch.publish(
-        "order.exchange",
-        "retry",
-        msg.content,
-        {
-          persistent: true,
-          headers: { "x-attempts": attempts }
-        }
-      );
+      if (routingKey === "stock.updated") {
+        log("ℹ Stock updated event received:", event);
+        // e.g., update order eligibility
+      }
+
+      processedMessageIds.add(messageId);
       ch.ack(msg);
+
+    } catch (err) {
+      log(`❌ Failed to process stock event: ${err.message}`);
+      ch.nack(msg, false, false); // send to retry / DLQ
     }
   });
+
+  log(`🚀 Order Service consuming Stock events on queue: ${queue}`);
 }

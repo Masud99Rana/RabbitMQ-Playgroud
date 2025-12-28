@@ -1,0 +1,26 @@
+# Node modules across microservices
+**/node_modules/
+
+# Local environment
+**/.env
+**/.env.* 
+
+# Build folders
+**/dist/
+**/build/
+
+# Git
+.git
+.gitignore
+
+# OS / Editors
+.DS_Store
+.idea/
+.vscode/
+
+# Logs
+**/*.log
+**/logs/
+
+# Prisma generated client
+**/prisma/client/

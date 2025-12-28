@@ -1,0 +1,149 @@
+version: "3.9"
+
+networks:
+  chat-network:
+    driver: bridge
+
+services:
+  # ---------------- FRONTEND ----------------
+
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    restart: always
+    ports:
+      - "8080:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - chat-network
+
+  # ---------------- API GATEWAY ----------------
+  # -------------------
+  # API Gateway
+  # -------------------
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - AUTH_SERVICE=http://auth-service:3001
+      - USER_SERVICE=http://user-service:3003
+      - CHAT_SERVICE=http://chat-service:3002
+      - JWT_SECRET=supersecretkey
+    volumes:
+      - ./api-gateway/config:/usr/src/app/config
+    depends_on:
+      - auth-service
+      - user-service
+      - chat-service
+    networks:
+      - chat-network
+
+  # ---------------- AUTH SERVICE ----------------
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - DATABASE_URL=postgresql://chatapp:chatapp_password@auth-db:5432/chatapp_auth
+      - JWT_SECRET=supersecretkey
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - auth-db
+      - redis
+    networks:
+      - chat-network
+
+  auth-db:
+    image: postgres:15
+    container_name: auth-db
+    restart: always
+    environment:
+      POSTGRES_USER: chatapp
+      POSTGRES_PASSWORD: chatapp_password
+      POSTGRES_DB: chatapp_auth
+    ports:
+      - "5432:5432"
+    networks:
+      - chat-network
+
+  # ---------------- USER SERVICE ----------------
+  user-service:
+    build: ./user-service
+    container_name: user-service
+    restart: always
+    ports:
+      - "3003:3003"
+    environment:
+      - PORT=3003
+      - DATABASE_URL=postgresql://chatapp:chatapp_password@user-db:5433/chatapp_users
+      - JWT_SECRET=supersecretkey
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - user-db
+      - redis
+    networks:
+      - chat-network
+
+  user-db:
+    image: postgres:15
+    container_name: user-db
+    restart: always
+    environment:
+      POSTGRES_USER: chatapp
+      POSTGRES_PASSWORD: chatapp_password
+      POSTGRES_DB: chatapp_users
+    ports:
+      - "5433:5433"
+    networks:
+      - chat-network
+
+  # ---------------- CHAT SERVICE ----------------
+  chat-service:
+    build: ./chat-service
+    container_name: chat-service
+    restart: always
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - DATABASE_URL=postgresql://chatapp:chatapp_password@chat-db:5434/chatapp_chats
+      - JWT_SECRET=supersecretkey
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - chat-db
+      - redis
+    networks:
+      - chat-network
+
+  chat-db:
+    image: postgres:15
+    container_name: chat-db
+    environment:
+      POSTGRES_USER: chatapp
+      POSTGRES_PASSWORD: chatapp_password
+      POSTGRES_DB: chatapp_chats
+    ports:
+      - "5434:5434"
+    networks:
+      - chat-network
+
+  # ---------------- REDIS ----------------
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - chat-network

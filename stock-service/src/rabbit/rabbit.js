@@ -16,18 +16,18 @@ export async function connectRabbit() {
     conn = await amqp.connect(RABBIT_URL, { heartbeat: 10 });
 
     conn.on("close", () => {
-      log("RabbitMQ connection closed, reconnecting...");
+      log("[RABBIT] RabbitMQ connection closed, reconnecting...");
       channel = null;
       setTimeout(connectRabbit, 2000);
     });
 
-    conn.on("error", (err) => log("RabbitMQ error:", err.message));
+    conn.on("error", (err) => log("[RABBIT] RabbitMQ error:", err.message));
 
     channel = await conn.createChannel();
-    log("🐇 Connected to RabbitMQ");
+    log("[RABBIT] 🐇 Connected to RabbitMQ");
     return channel;
   } catch (err) {
-    log("RabbitMQ connection failed, retrying...", err.message);
+    log("[RABBIT] RabbitMQ connection failed, retrying in 5s...", err.message);
     setTimeout(connectRabbit, 3000);
   }
 }

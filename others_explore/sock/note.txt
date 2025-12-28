@@ -1,0 +1,319 @@
+----------------------------------
+https://github.com/fiston-user/chatapp/blob/develop/CLAUDE.md
+----------------------------------
+✅ Features Included
+
+o API Gateway for routing all requests
+o Auth Service: registration, login, JWT, bcrypt
+o User Service: profile, search
+o Chat Service: rooms, messages, Socket.IO real-time messaging, Redis adapter
+o Database-per-service architecture: 3 separate Postgres DBs
+o Redis: message queue and Socket.IO pub/sub
+
+
+----------------------------------
+----------------------------------
+
+
+# Build & Run Frontend Container
+cd frontend
+docker build -t chat-frontend .
+docker run -p 8080:80 chat-frontend
+
+
+Or via Docker Compose:
+
+docker-compose up --build
+
+
+
+Folder structure
+chat-app/
+├── docker-compose.yml
+├── frontend/
+│   ├── index.html
+│   ├── app.js
+│   └── Dockerfile
+├── api-gateway/
+├── auth-service/
+├── user-service/
+└── chat-service/
+
+
+----------------------------------
+----------------------------------
+
+
+Notes
+-----------------
+
+Frontend: Accessible at http://localhost:8080
+
+API Gateway: Exposes http://localhost:3000
+
+Auth/User/Chat services: Ports 3001–3003, connect internally via Docker network
+
+Redis: Used for Socket.IO adapter and BullMQ queue
+
+PostgreSQL: Separate DB per service
+
+Network: All services connected via chat-network
+
+Make sure each service’s BASE_URL or Socket.IO endpoint is set to Docker service names (e.g., http://api-gateway:3000 or http://chat-service:3002).
+
+
+----------------------------------
+
+
+``
+    docker-compose build --no-cache
+    docker-compose up
+
+    ✅ After updating everything run locally:
+    npm install
+    npx prisma generate
+    npm run build
+
+
+    docker compose up chat-service
+    docker compose up auth-service
+    docker compose up api-gateway
+    docker compose up chat-service redis
+
+    docker compose up nginx
+    docker compose up -d auth-service chat-service nginx
+
+    ✅ Start shared services: ( If you want to run the service with nodemon / ts-node, but keep Redis & Postgres from Docker: )
+    docker compose up -d postgres redis
+
+    ✅ Run each microservice locally:
+    npm run dev
+
+    ✅ my way
+        docker compose up auth-db auth-service redis
+
+        > Test auth-service only:
+        docker compose up -d auth-db redis
+
+        > Test user-service only:
+        docker compose up -d user-db redis
+
+        > Test chat-service only:
+        docker compose up -d chat-db redis
+
+        >> After starting the dependencies:
+        cd auth-service
+        npm run dev
+
+        >> Run service in Docker individually ( Docker will automatically start its depends_on services (auth-db + redis), so you don’t need the full stack.)
+        docker compose up auth-service
+
+        $ npm install
+        $ npm run build
+        $ npx prisma generate
+        $ npm run start
+        
+
+````
+
+Run Everything
+docker-compose up --build
+
+✅ Build Docker Images
+    docker-compose build
+✅ Run PostgreSQL Containers  
+    docker-compose up -d auth-db user-db chat-db redis
+
+    Check that all databases and Redis are running:
+    docker ps
+
+✅ Apply Prisma Migrations
+    > Auth Service
+    docker-compose run auth-service npx prisma migrate dev --name init
+    docker-compose run auth-service npx prisma generate
+
+    > User Service
+    docker-compose run user-service npx prisma migrate dev --name init
+    docker-compose run user-service npx prisma generate
+
+    > Chat Service
+    docker-compose run chat-service npx prisma migrate dev --name init
+    docker-compose run chat-service npx prisma generate
+
+        # Build and run all services:
+        docker-compose up --build
+
+        # Auth Service
+        docker exec -it auth-service npx prisma migrate deploy
+
+        # User Service
+        docker exec -it user-service npx prisma migrate deploy
+
+        # Chat Service
+        docker exec -it chat-service npx prisma migrate deploy
+
+✅ Run everything (API Gateway + services):
+    docker-compose up
+
+    > All services will start:
+    API Gateway → http://localhost:3000
+    Auth Service → http://localhost:3001 (direct)
+    User Service → http://localhost:3003 (direct)
+    Chat Service → http://localhost:3002 (direct / Socket.IO)
+
+Test Health Endpoints
+curl http://localhost:3000/auth/health
+curl http://localhost:3000/users/health
+curl http://localhost:3000/chats/health
+
+----------------------------------
+# Build and run all services:
+docker-compose up --build
+
+# Auth Service
+docker exec -it auth-service npx prisma migrate dev
+
+# User Service
+docker exec -it user-service npx prisma migrate dev
+
+# Chat Service
+docker exec -it chat-service npx prisma migrate dev
+
+----------------------------------
+
+
+
+>> full backend microservices stack, I’ll give you all the code for:
+
+    Auth Service
+    User Service
+    Chat Service
+    Custom API Gateway (instead of using Express Gateway official image)
+
+We’ll use Node.js + TypeScript + Express + Prisma + Redis + Socket.IO + JWT. I’ll provide it service by service, with Docker-ready setup.
+
+
+
+
+
+----------------------------------
+npx prisma generate       # generates Prisma client
+npx prisma migrate dev --name init_auth
+----------------------------------
+
+
+✅ Chat Service Features
+
+Health check: /chats/health
+
+Create chat rooms (private/group)
+
+Get user’s chats with users & messages
+
+Get messages in a chat
+
+Real-time messaging with Socket.IO + Redis adapter
+
+Users can join/leave rooms
+
+Messages broadcasted to room
+
+Online/offline status can be tracked via Socket.IO connection/disconnect
+
+
+>> full Docker Compose setup
+    API Gateway (port 3000)
+    Auth Service (port 3001)
+    Chat Service (port 3002)
+    User Service (port 3003)
+    Redis (port 6379)
+    PostgreSQL databases for each service
+    Frontend (port 8080) for testing
+
+> All services will start:
+API Gateway → http://localhost:3000
+Auth Service → http://localhost:3001 (direct)
+User Service → http://localhost:3003 (direct)
+Chat Service → http://localhost:3002 (direct / Socket.IO)
+
+
+## API Gateway Folder Structure
+api-gateway/
+├── src/
+│   ├── routes/
+│   │   └── gatewayRoutes.ts
+│   └── index.ts
+├── package.json
+├── tsconfig.json
+├── .env
+└── Dockerfile
+
+
+## Auth Service Folder Structure
+
+auth-service/
+├── src/
+│   ├── controllers/
+│   │   └── authController.ts
+│   ├── routes/
+│   │   └── authRoutes.ts
+│   ├── middleware/
+│   │   └── authMiddleware.ts
+│   ├── prisma/
+│   │   └── client.ts
+│   ├── types/
+│   │   └── index.ts
+│   └── index.ts
+├── prisma/
+│   └── schema.prisma
+├── package.json
+├── tsconfig.json
+├── .env
+└── Dockerfile
+
+
+
+## User Service Folder Structure
+
+user-service/
+├── src/
+│   ├── controllers/
+│   │   └── userController.ts
+│   ├── routes/
+│   │   └── userRoutes.ts
+│   ├── middleware/
+│   │   └── authMiddleware.ts
+│   ├── prisma/
+│   │   └── client.ts
+│   ├── types/
+│   │   └── index.ts
+│   └── index.ts
+├── prisma/
+│   └── schema.prisma
+├── package.json
+├── tsconfig.json
+├── .env
+└── Dockerfile
+
+## Chat Service Folder Structure
+chat-service/
+├── src/
+│   ├── controllers/
+│   │   └── chatController.ts
+│   ├── routes/
+│   │   └── chatRoutes.ts
+│   ├── prisma/
+│   │   └── client.ts
+│   ├── middleware/
+│   │   └── authMiddleware.ts
+│   ├── socket/
+│   │   └── index.ts
+│   ├── types/
+│   │   └── index.ts
+│   └── index.ts
+├── prisma/
+│   └── schema.prisma
+├── package.json
+├── tsconfig.json
+├── .env
+└── Dockerfile

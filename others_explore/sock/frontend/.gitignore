@@ -1,0 +1,29 @@
+# Node modules
+node_modules/
+
+# TypeScript build output
+dist/
+build/
+
+# Environment variables
+.env
+.env.local
+.env.development
+.env.production
+
+# Logs
+logs/
+*.log
+
+# OS / IDE files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Prisma generated client
+prisma/client/
+
+# Docker
+*.pid
+*.seed

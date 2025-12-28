@@ -1,16 +1,16 @@
-// stock.producer.js 
-// ***** This file was copied from order-service%20copy/src/producers/order.producer.js and modified accordingly *****
-
 import { connectRabbit } from "../rabbit/rabbit.js";
 import { log } from "../utils/logger.js";
 
-export async function publishOrder(order) {
+export async function publishStockEvent(type, event) {
   const ch = await connectRabbit();
+  const exchange = process.env.STOCK_EXCHANGE || "stock.exchange";
+
   ch.publish(
-    "order.exchange",
-    "main",
-    Buffer.from(JSON.stringify(order)),
-    { persistent: true }
+    exchange,
+    type, // routing key: stock.low, stock.updated
+    Buffer.from(JSON.stringify(event)),
+    { persistent: true, messageId: event.eventId }
   );
-  log("Order Published:", order.orderId);
+
+  log(`📤 Stock Event Published [${type}]:`, event.eventId);
 }

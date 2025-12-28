@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import express from "express";
 import mongoose from "mongoose";
-import { setupQueues } from "./rabbit/setup.js";
-import { consumeOrderEvents } from "./consumers/stock.consumer.js";
+import { setupStockEventQueues } from "./rabbit/setup.js";
+import { consumeStockEvents } from "./consumers/stock.consumer.js";
 import { log } from './utils/logger.js';
 
 
@@ -14,9 +14,8 @@ const PORT = process.env.PORT || 4002;
 async function start() {
   await mongoose.connect(process.env.MONGO_URL);
 
-  await setupQueues();
-
-  await consumeOrderEvents();
+  await setupStockEventQueues();
+  await consumeStockEvents();
 
   // just for naming ideas
   // await setupStockQueues();

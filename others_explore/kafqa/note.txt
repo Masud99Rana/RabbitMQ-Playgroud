@@ -1,0 +1,24 @@
+https://okara.ai/
+
+services/
+├── order-service/
+│   ├── src/
+│   │   ├── config/
+│   │   │   └── kafka.js
+│   │   ├── events/
+│   │   │   └── order-events.js
+│   │   ├── producers/
+│   │   │   └── order-producer.js
+│   │   ├── consumers/
+│   │   │   └── stock-consumer.js
+│   │   ├── middleware/
+│   │   │   └── correlation.js
+│   │   ├── routes/
+│   │   │   └── orders.js
+│   │   ├── utils/
+│   │   │   └── logger.js
+│   │   └── app.js
+│   ├── package.json
+│   └── docker-compose.yml
+└── stock-service/
+    └── (similar structure)
